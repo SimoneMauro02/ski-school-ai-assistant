@@ -1,0 +1,163 @@
+{
+  "name": "Nora – Cancella dati cliente",
+  "nodes": [
+    {
+      "id": "8b443202-b00e-4f36-ab1e-6f351a88f289",
+      "name": "Modulo cancellazione",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "authentication": "n8nUserAuth",
+        "formTitle": "Cancella dati cliente",
+        "formDescription": "Cancella tutti i messaggi WhatsApp salvati da Nora per questo numero. Usalo quando un cliente chiede la cancellazione dei suoi dati (GDPR). La chat nell'app WhatsApp NON viene toccata.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Numero di telefono del cliente",
+              "fieldName": "telefono",
+              "fieldType": "text",
+              "placeholder": "Es. +39 000 0000000",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Conferma",
+              "fieldName": "conferma",
+              "fieldType": "checkbox",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Confermo: cancella definitivamente i dati di questo numero"
+                  }
+                ]
+              },
+              "limitSelection": "exact",
+              "numberOfSelections": 1,
+              "requiredField": true
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {
+          "buttonLabel": "Cancella dati",
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "d4cba82f-2707-4bb8-9631-56b9c197cc75",
+      "name": "Normalizza numero",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "phone",
+              "name": "phone",
+              "type": "string",
+              "value": "={{ (() => { let p = String($json.telefono || '').replace(/[\\s\\-\\.\\(\\)]/g, ''); if (p.startsWith('00')) p = '+' + p.slice(2); if (!p.startsWith('+')) p = '+39' + p; return p; })() }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ccb01fba-2160-49db-9f1c-1f4a59250271",
+      "name": "Cancella messaggi del cliente",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WHATSAPP_DATA_TABLE_ID",
+          "cachedResultName": "whatsapp_messaggi"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "phone",
+              "condition": "eq",
+              "keyValue": "={{ $json.phone }}"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "4dd7ce17-8fc7-42c5-ac0a-1df40f599d3d",
+      "name": "Esito",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Fatto",
+        "completionMessage": "={{ 'Numero ' + $('Normalizza numero').first().json.phone + ': cancellati ' + $('Cancella messaggi del cliente').all().filter(i => i.json.id).length + ' messaggi salvati da Nora.' }}"
+      },
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Modulo cancellazione": {
+      "main": [
+        [
+          {
+            "node": "Normalizza numero",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizza numero": {
+      "main": [
+        [
+          {
+            "node": "Cancella messaggi del cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cancella messaggi del cliente": {
+      "main": [
+        [
+          {
+            "node": "Esito",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}

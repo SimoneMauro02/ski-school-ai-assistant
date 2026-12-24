@@ -1,0 +1,75 @@
+{
+  "name": "Nora – Pulizia dati (7 giorni)",
+  "nodes": [
+    {
+      "id": "a09aa75f-fd58-4f41-9b86-7595bd3171d3",
+      "name": "Ogni notte alle 3",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 3,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "7fbf6515-7bfc-4e54-9228-a13c81fe3cd1",
+      "name": "Cancella messaggi > 7 giorni",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WHATSAPP_DATA_TABLE_ID",
+          "cachedResultName": "whatsapp_messaggi"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "ts",
+              "condition": "lt",
+              "keyValue": "={{ $now.minus({ days: 7 }).toISO() }}"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Ogni notte alle 3": {
+      "main": [
+        [
+          {
+            "node": "Cancella messaggi > 7 giorni",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}

@@ -1,0 +1,8 @@
+{
+  "name": "ski-school-ai-assistant",
+  "version": "1.0.0",
+  "private": true,
+  "description": "n8n prototype: AI drafts for a ski school's emails and WhatsApp, approved by staff",
+  "scripts": { "test": "node --test" },
+  "devDependencies": { "luxon": "^3.5.0" }
+}

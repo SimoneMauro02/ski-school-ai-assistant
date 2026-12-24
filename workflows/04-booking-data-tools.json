@@ -1,0 +1,243 @@
+{
+  "name": "Nora – Dati prenotazioni",
+  "nodes": [
+    {
+      "id": "564dc696-b272-45ed-a4b2-c0e1103de42e",
+      "name": "Da Nora",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        192
+      ],
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "azione",
+              "type": "string"
+            },
+            {
+              "name": "disciplina",
+              "type": "string"
+            },
+            {
+              "name": "data_inizio",
+              "type": "string"
+            },
+            {
+              "name": "giorni",
+              "type": "number"
+            },
+            {
+              "name": "lingua",
+              "type": "string"
+            },
+            {
+              "name": "ora_inizio",
+              "type": "number"
+            },
+            {
+              "name": "ore",
+              "type": "number"
+            },
+            {
+              "name": "allievi",
+              "type": "number"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "3b2ff0ef-da85-4e6e-8c89-15ef644bfb01",
+      "name": "Prepara richiesta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Prepara le richieste HTTP verso le API pubbliche (senza login) del gestionale.\n// Solo LETTURA: catalogo, orari liberi, calcolo prezzo. Nessuna prenotazione.\nconst inp = $input.first().json;\nconst BASE = 'https://booking.example.com/api/v1/';\nconst ZONE = 'Europe/Rome';\nconst PROD = { sci: 101, snowboard: 102, freestyle_sci: 103, freestyle_snowboard: 104 };\n// Corsi collettivi nel negozio online. Se la scuola ne aggiunge, \"Riassumi\" lo segnala.\nconst GROUPS = [201, 202, 203, 204, 205, 206, 207, 208, 209];\nconst LANG = { it: 'italiano', en: 'inglese', english: 'inglese', fr: 'francese', es: 'spagnolo', ru: 'russo', de: 'tedesco', deutsch: 'tedesco', french: 'francese', spanish: 'spagnolo', russian: 'russo', german: 'tedesco', italian: 'italiano' };\n\nconst enc = (pairs) => pairs.map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(String(v))).join('&');\nconst err = (msg) => [{ json: { azione: 'errore', errore: msg } }];\n\nconst azione = String(inp.azione || '').trim();\nconst disc = String(inp.disciplina || 'sci').toLowerCase().trim().replace(/[\\s-]+/g, '_');\nconst pid = PROD[disc];\nconst form = 'application/x-www-form-urlencoded; charset=UTF-8';\n\nif (azione === 'corsi_collettivi') {\n  const items = GROUPS.map(id => ({ json: { azione, id, method: 'GET', url: BASE + 'products?id=' + id + '&dispo=true', body: '' } }));\n  items.push({ json: { azione, id: 'lista', method: 'GET', url: BASE + 'products?status=active', body: '' } });\n  return items;\n}\n\nif (!pid) return err('disciplina non valida: usa sci, snowboard, freestyle_sci o freestyle_snowboard');\nconst giorno = DateTime.fromISO(String(inp.data_inizio || inp.data || '').slice(0, 10), { zone: ZONE });\nif (!giorno.isValid) return err('data non valida: usa il formato AAAA-MM-GG');\nif (giorno < $now.setZone(ZONE).startOf('day')) return err('la data è già passata');\n\nif (azione === 'orari_privata') {\n  const n = Math.min(Math.max(parseInt(inp.giorni, 10) || 1, 1), 7);\n  const raw = String(inp.lingua || '').toLowerCase().trim();\n  const lingua = LANG[raw] || (Object.values(LANG).includes(raw) ? raw : '');\n  const body = enc([['lang', lingua], ['gen', ''], ['inizio', giorno.toISODate()], ['fine', giorno.plus({ days: n }).toISODate()], ['location', 'Valle Esempio'], ['product_id', pid], ['ore_piene', 'true'], ['access_token', '']]);\n  return [{ json: { azione, id: pid, disciplina: disc, lingua, method: 'POST', url: BASE + 'private-availability', contentType: form, body } }];\n}\n\nif (azione === 'prezzo_privata') {\n  const ora = parseInt(String(inp.ora_inizio ?? '').slice(0, 2), 10);\n  const ore = Math.min(Math.max(parseInt(inp.ore, 10) || 1, 1), 8);\n  const allievi = Math.min(Math.max(parseInt(inp.allievi, 10) || 1, 1), 10);\n  if (!(ora >= 8 && ora + ore <= 22)) return err('ora di inizio non valida: usa un numero intero, es. 10');\n  const fmt = (h) => giorno.set({ hour: h, minute: 0 }).toFormat(\"yyyy-MM-dd'T'HH:mmZZ\");\n  const P = 'products[0]';\n  const body = enc([[P + '[id]', pid], [P + '[status]', 1], [P + '[location]', 'Valle Esempio'], [P + '[partecipanti]', allievi], [P + '[persone]', allievi], [P + '[events][0][start_date]', fmt(ora)], [P + '[events][0][end_date]', fmt(ora + ore)], [P + '[events][0][persone]', allievi], [P + '[events][0][partecipanti]', allievi], [P + '[events][0][fisso]', 'false']]);\n  return [{ json: { azione, id: pid, disciplina: disc, data: giorno.toISODate(), ora, ore, allievi, method: 'POST', url: BASE + 'private-price', contentType: form, body } }];\n}\n\nreturn err('azione non valida: usa corsi_collettivi, orari_privata o prezzo_privata');\n"
+      }
+    },
+    {
+      "id": "1de8ca79-7411-4ddc-864f-ba39fe7d4d38",
+      "name": "Test manuale",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "3b2523b1-1b7b-4134-8fee-495e10a7ef0a",
+      "name": "Esempio di test",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { azione: 'corsi_collettivi' } }];"
+      }
+    },
+    {
+      "id": "6f79f591-379a-409f-a42f-71d86f51b154",
+      "name": "Errore?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.azione }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "errore"
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "06228b6a-035d-4c99-a0f8-41842a733c58",
+      "name": "Riassumi per Nora",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Trasforma le risposte del gestionale in un testo breve per Nora.\n// Mai nomi o ID dei maestri; il numero di maestri liberi non viene passato.\nconst reqs = $('Prepara richiesta').all().map(i => i.json);\nconst first = reqs[0] || {};\nconst out = (t) => [{ json: { risposta: t } }];\nif (first.azione === 'errore') return out('ERRORE: ' + first.errore);\n\nconst res = $input.all().map(i => i.json);\nconst ZONE = 'Europe/Rome';\nconst link = (id) => 'https://booking.example.com/shop/product/' + id + '';\nconst giornoIt = (d) => DateTime.fromISO(String(d).slice(0, 10), { zone: ZONE }).setLocale('it').toFormat('ccc d LLL yyyy');\nconst failed = (r) => !r || r.errors || r.error || r.status === 'error';\nconst NOTA = 'Dati in tempo reale dal gestionale (aggiornati a ' + $now.setZone(ZONE).toFormat('dd/MM/yyyy HH:mm') + ').';\n\nif (first.azione === 'corsi_collettivi') {\n  const today = $now.setZone(ZONE).toISODate();\n  const righe = [];\n  const visti = new Set();\n  res.forEach((r, i) => {\n    if (reqs[i].id === 'lista') return;\n    const p = r && r.data && r.data.products && r.data.products[0];\n    if (!p) return;\n    visti.add(p.id);\n    const cfa = Array.isArray(p.custom_fields) ? p.custom_fields : Object.values(p.custom_fields || {});\n    const cf = Object.fromEntries(cfa.map(c => [c.name, c.value]));\n    const descr = String(cf['Descrizione online'] || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\\s+/g, ' ').trim();\n    let prezzo = '';\n    try { prezzo = JSON.parse(p.codice).min_price; } catch (e) {}\n    const turni = [];\n    (p.months || []).forEach(m => (m.events || []).forEach(e => {\n      if (String(e.start_date).slice(0, 10) < today) return;\n      const d = (e.dispos || [])[0] || {};\n      let fine = d.end_date ? DateTime.fromISO(d.end_date, { zone: ZONE }) : null;\n      if (fine && fine.hour === 0 && fine.minute === 0) fine = fine.minus({ days: 1 });\n      const durata = String(d.title || '').replace(/\\s*@.*$/, '');\n      turni.push(giornoIt(e.start_date) + (fine && fine.toISODate() !== String(e.start_date).slice(0, 10) ? ' – ' + giornoIt(fine.toISODate()) : '') + (durata && !/^1 giorn/.test(durata) ? ' (' + durata + ')' : '') + (e.price && e.price != prezzo ? ', ' + e.price + ' €' : ''));\n    }));\n    righe.push('- ' + p.name + ' | prezzo da ' + prezzo + ' € a persona | età ' + (cf['Età minima'] ?? '?') + '–' + (cf['Età massima'] ?? '?') + ' anni | ' + (cf['Totale ore'] ?? '?') + ' ore totali | orario ' + (cf['Fascia oraria'] || 'vedi descrizione') + ' | ritrovo: ' + (cf['Punto di ritrovo'] || 'n.d.') + '\\n  Descrizione: ' + descr + '\\n  Date di inizio prenotabili online: ' + (turni.length ? turni.join('; ') : 'NESSUNA (non prenotabile online)') + '\\n  Link: ' + link(p.id));\n  });\n  const lista = res[reqs.findIndex(r => r.id === 'lista')];\n  const richiesti = new Set(reqs.map(r => r.id));\n  const altri = ((lista && lista.data && (lista.data.all_products || lista.data.products)) || []).filter(p => !visti.has(p.id));\n  altri.filter(p => richiesti.has(p.id)).forEach(p => righe.push('- ' + p.name + ': nessuna data futura prenotabile online.'));\n  const nuovi = altri.filter(p => !richiesti.has(p.id));\n  if (!righe.length) return out('ERRORE: dati del gestionale non disponibili.');\n  return out(NOTA + '\\nCorsi collettivi (sci, bambini) nel negozio online:\\n' + righe.join('\\n') + (nuovi.length ? '\\nATTENZIONE (per lo staff): nel negozio ci sono corsi che Nora non legge ancora: ' + nuovi.map(p => p.name).join(', ') : ''));\n}\n\nconst r = res[0];\nif (failed(r)) return out('ERRORE: dati del gestionale non disponibili (' + JSON.stringify(r && (r.errors || r.error) || r).slice(0, 150) + ').');\n\nif (first.azione === 'orari_privata') {\n  const giorni = Object.values(r.giorni || {});\n  if (!giorni.length) return out('Nessun dato sugli orari per questo periodo.');\n  const righe = giorni.map(g => {\n    const liberi = (g.intervalli || []).filter(s => s.dispo > 0).map(s => String(s.start_date).slice(11, 16) + '–' + String(s.end_date).slice(11, 16) + (s.dispo <= 2 ? ' (ultimi posti)' : ''));\n    return '- ' + giornoIt(g.giorno) + ': ' + (liberi.length ? liberi.join(', ') : 'nessun orario libero online');\n  });\n  return out(NOTA + '\\nOrari liberi online per lezione privata di ' + first.disciplina.replace('_', ' ') + (first.lingua ? ' in ' + first.lingua : '') + ' (lezioni da 1 ora, si possono prenotare più ore di fila):\\n' + righe.join('\\n') + '\\nSono un\\'indicazione, NON una prenotazione: i posti possono esaurirsi.\\nLink: ' + link(first.id));\n}\n\nif (first.azione === 'prezzo_privata') {\n  const d = r.data || {};\n  if (!(d.total > 0)) return out('ERRORE: prezzo non calcolabile per questi dati (forse orario non prenotabile online).');\n  return out(NOTA + '\\nPrezzo online lezione privata di ' + first.disciplina.replace('_', ' ') + ': ' + giornoIt(first.data) + ', dalle ' + String(first.ora).padStart(2, '0') + ':00 per ' + first.ore + (first.ore > 1 ? ' ore' : ' ora') + ', ' + first.allievi + (first.allievi > 1 ? ' allievi' : ' allievo') + ' = ' + d.total + ' € totali' + (d.full_total && d.full_total !== d.total ? ' (prezzo pieno ' + d.full_total + ' €)' : '') + '.\\nLink: ' + link(first.id));\n}\n\nreturn out('ERRORE: risposta non riconosciuta.');\n"
+      }
+    },
+    {
+      "id": "6d336752-7cd0-421c-b9ec-6da7dafae612",
+      "name": "Booking API (sola lettura)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        896,
+        176
+      ],
+      "parameters": {
+        "method": "={{ $json.method }}",
+        "url": "={{ $json.url }}",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "={{ $json.contentType || 'application/json' }}",
+        "body": "={{ $json.body || '' }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 15000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Da Nora": {
+      "main": [
+        [
+          {
+            "node": "Prepara richiesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepara richiesta": {
+      "main": [
+        [
+          {
+            "node": "Errore?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test manuale": {
+      "main": [
+        [
+          {
+            "node": "Esempio di test",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esempio di test": {
+      "main": [
+        [
+          {
+            "node": "Prepara richiesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Errore?": {
+      "main": [
+        [
+          {
+            "node": "Riassumi per Nora",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Booking API (sola lettura)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Booking API (sola lettura)": {
+      "main": [
+        [
+          {
+            "node": "Riassumi per Nora",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}

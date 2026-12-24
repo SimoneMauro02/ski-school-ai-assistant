@@ -1,0 +1,271 @@
+{
+  "name": "Nora - Email",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "271bb16f-9b62-41d9-ab76-114cd7ba915a",
+      "name": "Email Trigger (IMAP)",
+      "type": "n8n-nodes-base.emailReadImap",
+      "position": [
+        592,
+        240
+      ],
+      "typeVersion": 2,
+      "credentials": {
+        "imap": {
+          "id": "",
+          "name": "IMAP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "html": "={{ $json.textHtml || $json.textPlain }}",
+        "options": {}
+      },
+      "id": "42d150d8-d574-49f9-9c0e-71a2cdea3b79",
+      "name": "Markdown",
+      "type": "n8n-nodes-base.markdown",
+      "position": [
+        848,
+        240
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "d279c62d-670a-4784-b1c3-bd8d9c052323",
+              "leftValue": "={{ $json.from }}",
+              "operator": {
+                "operation": "notContains",
+                "type": "string"
+              },
+              "rightValue": "google.com"
+            },
+            {
+              "id": "1fe16b96-6b4c-4da4-a059-035566e97200",
+              "leftValue": "={{ $json.from }}",
+              "operator": {
+                "operation": "notContains",
+                "type": "string"
+              },
+              "rightValue": "noreply"
+            },
+            {
+              "id": "6a63863b-f513-4553-b185-0d55697979bf",
+              "leftValue": "={{ $json.from }}",
+              "operator": {
+                "operation": "notContains",
+                "type": "string"
+              },
+              "rightValue": "no-reply"
+            },
+            {
+              "id": "ec5401f5-976f-47f7-b9e7-bcb27d682ebe",
+              "leftValue": "={{ !($json.from.includes('assistant@example.com') && $json.subject.startsWith('Re:')) }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": ""
+            },
+            {
+              "id": "b7c1e0a2-3f4d-4e5a-9b6c-7d8e9f0a1b2c",
+              "leftValue": "={{ $json.from }}",
+              "operator": {
+                "operation": "notContains",
+                "type": "string"
+              },
+              "rightValue": "ycloud"
+            },
+            {
+              "id": "c8d2f1b3-4a5e-4f6b-8c7d-9e0f1a2b3c4d",
+              "leftValue": "={{ (() => { const h = $('Email Trigger (IMAP)').item.json.metadata ?? {}; const auto = String(h['auto-submitted'] ?? '').toLowerCase().split(';')[0].trim(); const prec = String(h['precedence'] ?? '').toLowerCase().trim(); return !(h['list-unsubscribe'] || ['auto-generated','auto-replied','auto-notified'].includes(auto) || ['bulk','list','junk'].includes(prec)); })() }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {
+          "ignoreCase": true
+        }
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.4,
+      "position": [
+        1136,
+        240
+      ],
+      "id": "a53eab4f-4ea8-48f6-9a1a-22b8817a9d4b",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "BRAIN_WORKFLOW_ID",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/BRAIN_WORKFLOW_ID",
+          "cachedResultName": "\"Nora – Cervello\" 🧠"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "from": "={{ $('Email Trigger (IMAP)').item.json.from }}",
+            "subject": "={{ $('Email Trigger (IMAP)').item.json.subject }}",
+            "data": "={{ $json.data }}",
+            "textPlain": "={{ $('Email Trigger (IMAP)').item.json.textPlain }}",
+            "textHtml": "={{ $('Email Trigger (IMAP)').item.json.textHtml }}",
+            "channel": "email"
+          },
+          "matchingColumns": [
+            "from",
+            "subject",
+            "data",
+            "textPlain",
+            "textHtml"
+          ],
+          "schema": [
+            {
+              "id": "from",
+              "displayName": "from",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "textPlain",
+              "displayName": "textPlain",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "textHtml",
+              "displayName": "textHtml",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "channel",
+              "displayName": "channel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "storia",
+              "id": "storia",
+              "removed": false,
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1584,
+        240
+      ],
+      "name": "Call Nora – Cervello 🧠",
+      "id": "e7424641-3a31-48b8-b78c-8d8e0d6cc68c"
+    }
+  ],
+  "connections": {
+    "Markdown": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Trigger (IMAP)": {
+      "main": [
+        [
+          {
+            "node": "Markdown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "Call Nora – Cervello 🧠",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}
